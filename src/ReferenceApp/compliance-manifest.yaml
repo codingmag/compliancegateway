@@ -1,0 +1,8 @@
+app_name: internal-text-summarizer
+ownership_track: team-owned
+owner_team: platform-enablement
+alert_channel: "#alerts-summarizer"
+feedback_channel: "#feedback-summarizer"
+data_classification: internal
+llm_actions: read-only
+external_data_ingestion: false
