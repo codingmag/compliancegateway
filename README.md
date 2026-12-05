@@ -19,8 +19,20 @@ From a second terminal, check the ReferenceApp and, if you have the local QA fix
 
 ```sh
 dotnet run --project src/ComplianceGate -- check src/ReferenceApp
+dotnet run --project src/ComplianceGate -- check src/PythonReferenceApp
 dotnet run --project src/ComplianceGate -- check "$HOME/test-apps/flawed-python-app" --format json
 ```
+
+The Python reference app is a small FastAPI, mock-only target with `/health` and an authenticated `/summarize` endpoint. It never calls an LLM; it illustrates cross-stack scanning rather than feature parity with the C# app (for example, it does not implement rate limiting). To run it locally with Python 3.9 or later:
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r src/PythonReferenceApp/requirements.txt
+APP_AUTH_USER=reviewer APP_AUTH_PASS=local-only uvicorn app:app --app-dir src/PythonReferenceApp --host 127.0.0.1 --port 5081
+```
+
+Its mock response and structured log contain no provider credentials. Use the same synthetic credentials to call `/summarize`. A clean scan demonstrates the implemented heuristics and is not a security certification.
 
 Run the test suite.
 

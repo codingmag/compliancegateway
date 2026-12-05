@@ -44,3 +44,8 @@ logs/
 *.swn
 *~
 Thumbs.db
+
+# Python environments and bytecode
+__pycache__/
+*.py[cod]
+.venv/

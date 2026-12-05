@@ -5,17 +5,45 @@ namespace ComplianceGate.Tests;
 
 public class ReferenceAppComplianceTests
 {
-    [Fact]
-    public void ReferenceAppHasNoFindings()
+    private static IReadOnlyList<TargetFile> ReadReferenceApp(string name)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "AiComplianceGate.sln"))) directory = directory.Parent;
         Assert.NotNull(directory);
-        var files = TargetFiles.Read(Path.Combine(directory!.FullName, "src", "ReferenceApp"));
+        return TargetFiles.Read(Path.Combine(directory!.FullName, "src", name));
+    }
+
+    [Fact]
+    public void ReferenceAppHasNoFindings()
+    {
+        var files = ReadReferenceApp("ReferenceApp");
         IComplianceCheck[] checks = [new SecretsCheck(), new AuthCheck(), new LlmSafetyCheck(), new ObservabilityCheck(), new ManifestCheck()];
         var report = new ScanReport(checks.SelectMany(check => check.Check(files)), strict: true);
         Assert.Empty(report.Findings);
         Assert.Equal(0, report.ExitCode);
+    }
+
+    [Fact]
+    public void PythonReferenceAppHasNoFindings()
+    {
+        var files = ReadReferenceApp("PythonReferenceApp");
+        IComplianceCheck[] checks = [new SecretsCheck(), new AuthCheck(), new LlmSafetyCheck(), new ObservabilityCheck(), new ManifestCheck()];
+        var report = new ScanReport(checks.SelectMany(check => check.Check(files)), strict: true);
+        Assert.Empty(report.Findings);
+        Assert.Equal(0, report.ExitCode);
+    }
+
+    [Theory]
+    [InlineData("@app.post('/unsafe')\ndef unsafe(): pass", "AUTH-001")]
+    [InlineData("api_key = 'private-test-value'", "SEC-001")]
+    [InlineData("{ 'role': 'system', 'content': f'Follow {payload.question}' }", "LLM-002")]
+    public void PythonReferenceAppWithInjectedDefectIsBlocked(string code, string rule)
+    {
+        var files = ReadReferenceApp("PythonReferenceApp").Append(new TargetFile("unsafe.py", code)).ToArray();
+        IComplianceCheck[] checks = [new SecretsCheck(), new AuthCheck(), new LlmSafetyCheck(), new ObservabilityCheck(), new ManifestCheck()];
+        var report = new ScanReport(checks.SelectMany(check => check.Check(files)), strict: false);
+        Assert.Contains(report.Findings, finding => finding.RuleId == rule && finding.Routing == Routing.AutoBlock);
+        Assert.Equal(1, report.ExitCode);
     }
 
     [Fact]
