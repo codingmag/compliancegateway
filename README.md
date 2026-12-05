@@ -5,21 +5,21 @@ A lightweight, offline-first compliance checker for AI applications. The `.NET 1
 ## Requirements
 
 - .NET 10 SDK
-- Docker is optional and can run the checker without a local SDK once the Dockerfile is available
+- Docker is optional and can run the checker without a local SDK.
 
 ## Quick start
 
 Run the reference app in deterministic mock mode. It requires no API key.
 
 ```sh
-MOCK_LLM=true APP_AUTH_USER=reviewer APP_AUTH_PASS=local-only dotnet run --project src/ReferenceApp
+MOCK_LLM=true APP_AUTH_USER=reviewer APP_AUTH_PASS=local-only ASPNETCORE_URLS=http://127.0.0.1:5080 dotnet run --project src/ReferenceApp
 ```
 
-Check the compliant reference app and any local repository.
+From a second terminal, check the ReferenceApp and, if you have the local QA fixture, the flawed Python app described in the test-app requirements. Substitute any local app directory as the scan target.
 
 ```sh
 dotnet run --project src/ComplianceGate -- check src/ReferenceApp
-dotnet run --project src/ComplianceGate -- check /path/to/your/app
+dotnet run --project src/ComplianceGate -- check "$HOME/test-apps/flawed-python-app" --format json
 ```
 
 Run the test suite.
@@ -28,7 +28,18 @@ Run the test suite.
 dotnet test
 ```
 
-The checker runs deterministic static checks without network access or credentials. Findings use exit code `0` for pass, `1` for an automatic block, and `2` when human review is required. `--strict` promotes configured warnings. Use `--format json` for machine-readable output.
+The checker runs deterministic static checks without network access or credentials. Exit `0` passes and can include warnings. Exit `1` signals a block or scan error. Exit `2` requests human review when no block applies. `--strict` treats warnings as blocks. Use `--format json` for machine-readable output.
+
+## Docker fallback
+
+Build the checker image, then run it without network access against a read-only mount of the target directory.
+
+```sh
+docker build --tag compliance-gate .
+docker run --rm --network none --read-only \
+  --mount "type=bind,source=$PWD/src/ReferenceApp,target=/target,readonly" \
+  compliance-gate check /target --format json
+```
 
 ## Optional semantic review
 
@@ -38,7 +49,7 @@ Source sent for semantic review is bounded and secret-redacted, and is treated a
 
 ## What it checks
 
-The scanner applies 13 high-signal rules across C#, Python, JavaScript and TypeScript, and common configuration files.
+The scanner applies 13 heuristic rules across C#, Python, JavaScript and TypeScript, and common configuration files.
 
 | Area | Rule IDs | Examples |
 | --- | --- | --- |
@@ -52,13 +63,15 @@ The checker reads target files as data. It does not execute target applications.
 
 ## Approach
 
-This project follows a spec-driven workflow with four focused roles: PO / Solution Architect, Dev, Reviewer, and QA. Each role works from a bounded slice specification and exchanges concise handoff, review, and QA records. A slice advances only after implementation, review, and verification. The workflow favors deterministic controls, minimal production code, and explicit human judgment for context-dependent risks.
+The PO / Solution Architect defines a slice and its acceptance checks, Dev implements it, Reviewer inspects the design and security boundaries, and QA verifies the result. The initial checker walk passed ordinary symlink tests. Review found a race between inspecting and opening a path, which led to handle-relative file access and concurrent replacement tests. Cross-stack fixtures then helped verify the rules against Python, JavaScript, and C#.
 
-The reference app is deliberately small. The compliance checker carries the cross-language rules and security boundaries. The optional LLM judge supports human review and cannot override deterministic findings.
+The Luna pilot detected both planted semantic issues on five runs and also raised advisories on ReferenceApp. The project owner accepted the reviewed findings for the demo. This decision keeps the offline baseline strict and gives reviewers the context needed to distinguish a confirmed issue from an acceptable demo trade-off. See [DESIGN.md](docs/DESIGN.md) and the [test-app requirements](SPECS/ComplianceGateway_Test_Apps_Requirements_Spec.md).
 
-## Repository status
+## GitHub Actions
 
-The seven planned milestones are solution initialization, the reference app, checker models and CLI, secrets and authentication scanners, LLM safety and operations scanners, cross-language tests and adversarial fixtures, and CI, Docker, and final documentation. See the supplied requirements specifications for the detailed acceptance criteria and planned slices.
+The **Build, test and scan** job runs on PRs and pushes with no LLM key. The scan step reports finding counts by rule in the workflow summary. Exit `1` fails the job. PR exit `2` starts **Human compliance sign-off**. Configure required reviewers on the `compliance-review` GitHub environment and require both named checks in the target branch ruleset to make that sign-off enforceable. A PR with exit `0` skips the sign-off job.
+
+For eligible builds of a protected default branch, configure a `compliance-judge` environment restricted to that branch, with a reviewer who can approve source submission and a dedicated `COMPLIANCE_LLM_API_KEY` environment secret. Set the repository variable `ENABLE_COMPLIANCE_JUDGE=true` for push runs or select `run_judge` on a manual **Compliance** run. The job makes one advisory Luna request and reports if the judge is skipped or unavailable. The PR build and scan job uses no LLM key.
 
 ## Compliance judge configuration
 

@@ -19,10 +19,13 @@ public static class TargetFiles
             throw new PlatformNotSupportedException("Secure directory traversal is unavailable on this architecture.");
 
         var root = Path.GetFullPath(targetDirectory);
-        // The flag values and dirent/stat layouts are the macOS and Linux native ABIs.
-        var directoryFlag = OperatingSystem.IsMacOS() ? 0x100000 : 0x10000;
-        var noFollowFlag = OperatingSystem.IsMacOS() ? 0x100 : 0x20000;
-        var nonBlockFlag = OperatingSystem.IsMacOS() ? 4 : 0x800;
+        // Linux arm64 inherits the ARM open flags. Linux x64 and macOS use different values.
+        var (directoryFlag, noFollowFlag, nonBlockFlag) = (OperatingSystem.IsMacOS(), RuntimeInformation.ProcessArchitecture) switch
+        {
+            (true, _) => (0x100000, 0x100, 4),
+            (false, Architecture.Arm64) => (0x4000, 0x8000, 0x800),
+            _ => (0x10000, 0x20000, 0x800)
+        };
         using var rootHandle = OpenAt(-100, root, directoryFlag | noFollowFlag | nonBlockFlag, rootPath: true);
         var files = new List<TargetFile>();
         long total = 0;

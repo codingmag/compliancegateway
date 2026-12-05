@@ -1,0 +1,8 @@
+**
+!src/ComplianceGate/*.cs
+!src/ComplianceGate/Checks/*.cs
+!src/ComplianceGate/Models/*.cs
+!src/ComplianceGate/Reporting/*.cs
+!src/ComplianceGate/ComplianceGate.csproj
+!src/ComplianceGate/appsettings.json
+**/._*

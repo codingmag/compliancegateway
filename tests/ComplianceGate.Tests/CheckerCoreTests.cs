@@ -63,7 +63,7 @@ public class CheckerCoreTests
             Directory.CreateSymbolicLink(link, root);
             Assert.Throws<IOException>(() => TargetFiles.Read(link));
             using (var stream = File.Create(Path.Combine(root, "large"))) stream.SetLength(TargetFiles.MaxFileBytes + 1);
-            Assert.Throws<IOException>(() => TargetFiles.Read(root));
+            Assert.Equal("Target exceeds scan size limits.", Assert.Throws<IOException>(() => TargetFiles.Read(root)).Message);
         }
         finally { Directory.Delete(parent, true); }
     }
@@ -77,7 +77,7 @@ public class CheckerCoreTests
         {
             for (var index = 0; index < 21; index++)
                 using (var stream = File.Create(Path.Combine(root, index.ToString("D2")))) stream.SetLength(TargetFiles.MaxFileBytes);
-            Assert.Throws<IOException>(() => TargetFiles.Read(root));
+            Assert.Equal("Target exceeds scan size limits.", Assert.Throws<IOException>(() => TargetFiles.Read(root)).Message);
         }
         finally { Directory.Delete(root, true); }
     }

@@ -1,0 +1,75 @@
+name: Compliance
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+    inputs:
+      run_judge:
+        description: Run advisory Luna review on the protected default branch
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deterministic:
+    name: Build, test and scan
+    runs-on: ubuntu-latest
+    outputs:
+      needs_review: ${{ steps.scan.outputs.needs_review }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build AiComplianceGate.sln -c Release
+      - run: dotnet test AiComplianceGate.sln -c Release --no-build
+      - name: Scan ReferenceApp offline
+        id: scan
+        run: python3 .github/scripts/compliance_check.py src/ComplianceGate/bin/Release/net10.0/ComplianceGate.dll src/ReferenceApp
+      - name: Build and verify the fallback image
+        run: |
+          docker build --tag compliance-gate .
+          status=0
+          docker run --rm --network none --read-only \
+            --mount "type=bind,source=$PWD/src/ReferenceApp,target=/target,readonly" \
+            compliance-gate check /target --format json || status=$?
+          if [[ "$status" != 0 && "$status" != 2 ]]; then exit "$status"; fi
+
+  human-review:
+    name: Human compliance sign-off
+    if: github.event_name == 'pull_request' && needs.deterministic.outputs.needs_review == 'true'
+    needs: deterministic
+    runs-on: ubuntu-latest
+    permissions: {}
+    environment: compliance-review
+    steps:
+      - run: echo "Compliance review environment released. See the scan summary for the findings."
+
+  luna:
+    name: Advisory Luna review
+    needs: deterministic
+    if: >-
+      github.ref_type == 'branch' && github.ref_protected &&
+      github.ref_name == github.event.repository.default_branch &&
+      ((github.event_name == 'push' && vars.ENABLE_COMPLIANCE_JUDGE == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.run_judge))
+    runs-on: ubuntu-latest
+    environment: compliance-judge
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build src/ComplianceGate/ComplianceGate.csproj -c Release
+      - name: Review ReferenceApp
+        env:
+          COMPLIANCE_LLM_API_KEY: ${{ secrets.COMPLIANCE_LLM_API_KEY }}
+          COMPLIANCE_LLM_MODEL: gpt-6-luna
+        run: python3 .github/scripts/compliance_check.py src/ComplianceGate/bin/Release/net10.0/ComplianceGate.dll src/ReferenceApp --judge
