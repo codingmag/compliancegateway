@@ -62,6 +62,12 @@ The seven planned milestones are solution initialization, the reference app, che
 
 ## Compliance judge configuration
 
-The optional compliance judge is planned for Slice 5. Configure `ComplianceLlm:Model` and `ComplianceLlm:ApiKey` in the ignored `src/ComplianceGate/appsettings.Local.json`. The adjacent example file shows the configuration shape. The checker uses its dedicated `COMPLIANCE_LLM_API_KEY` environment variable when provided. Its normal deterministic scan requires no API key.
+The optional compliance judge runs only when `--llm-judge` is specified. Configure `ComplianceLlm:Model` and `ComplianceLlm:ApiKey` in the ignored `src/ComplianceGate/appsettings.Local.json`. The adjacent example file shows the configuration shape. The checker uses its dedicated `COMPLIANCE_LLM_API_KEY` environment variable when provided. Its normal deterministic scan requires no API key.
 
-A live integration test for the judge will be added with Slice 5. It will be opt-in and use the checker’s own configuration.
+Run the opt-in live judge integration test with the checker’s dedicated key configured:
+
+```sh
+RUN_LIVE_COMPLIANCE_JUDGE=true dotnet test --filter Category=LiveJudge
+```
+
+This test sends a synthetic sample to the configured provider and can incur API usage charges. The ordinary test suite skips it.

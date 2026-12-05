@@ -12,10 +12,10 @@ public static class ConsoleReporter
         {
             var options = new JsonSerializerOptions { WriteIndented = true };
             options.Converters.Add(new JsonStringEnumConverter());
-            output.WriteLine(JsonSerializer.Serialize(new { report.Strict, report.ExitCode, report.Findings, Notice = "Secrets and authentication checks only; additional checks are planned." }, options));
+            output.WriteLine(JsonSerializer.Serialize(new { report.Strict, report.ExitCode, report.Findings, Notice = "Deterministic checks completed." }, options));
             return;
         }
-        output.WriteLine("Secrets and authentication checks only; additional checks are planned.");
+        output.WriteLine("Deterministic checks completed.");
         foreach (var group in report.Findings.GroupBy(f => f.Routing).OrderBy(g => g.Key))
         {
             output.WriteLine(group.Key + ":");

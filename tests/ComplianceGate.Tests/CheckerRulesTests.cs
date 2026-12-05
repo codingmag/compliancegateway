@@ -80,3 +80,35 @@ public class CheckerRulesTests
     }
 
 }
+
+public class SliceFiveRuleTests
+{
+    [Theory]
+    [InlineData("eval(llm_reply)", "LLM-001")]
+    [InlineData("subprocess.run(cmd, shell=True)", "LLM-001")]
+    [InlineData("{ 'role': 'system', 'content': f'Follow {payload.question}' }", "LLM-002")]
+    [InlineData("employee_salary = salary", "LLM-004")]
+    [InlineData("except Exception: pass", "OBS-001")]
+    public void DetectsRiskPatterns(string code, string rule)
+    {
+        TargetFile[] files = [new("app.py", code)];
+        var findings = new LlmSafetyCheck().Check(files).Concat(new ObservabilityCheck().Check(files));
+        Assert.Contains(findings, finding => finding.RuleId == rule);
+    }
+
+    [Fact]
+    public void LlmBoundsAndMissingHealthWarn()
+    {
+        TargetFile[] files = [new("app.py", "@app.post('/ask')\nclient.chat.completions.create(model='gpt-latest')")];
+        Assert.Contains(new LlmSafetyCheck().Check(files), f => f.RuleId == "LLM-003" && f.Routing == Routing.AutoWarn);
+        Assert.Contains(new ObservabilityCheck().Check(files), f => f.RuleId == "OBS-002" && f.Routing == Routing.AutoWarn);
+    }
+
+    [Fact]
+    public void GovernanceRoutesManifestRisks()
+    {
+        Assert.Contains(new ManifestCheck().Check([]), f => f.RuleId == "GOV-001" && f.Routing == Routing.AutoWarn);
+        TargetFile[] files = [new("compliance-manifest.yaml", "ownership_track: centrally-owned\nllm_actions: state-mutating")];
+        Assert.Contains(new ManifestCheck().Check(files), f => f.Routing == Routing.HumanReview);
+    }
+}
