@@ -1,7 +1,10 @@
 # Local planning, assistant workflow, and editor state
 .agents/
 .codex/
-/specs/
+# Keep workflow state local while allowing the source requirements specs.
+/[sS][pP][eE][cC][sS]/*
+!/[sS][pP][eE][cC][sS]/ComplianceGateway_Spec.md
+!/[sS][pP][eE][cC][sS]/ComplianceGateway_Test_Apps_Requirements_Spec.md
 .DS_Store
 .idea/
 .vscode/
@@ -12,8 +15,8 @@
 .env
 .env.*
 !.env.example
-appsettings.Local.json
-appsettings.*.Local.json
+appsettings.[Ll]ocal.json
+appsettings.*.[Ll]ocal.json
 secrets.json
 secrets.*.json
 *.pem

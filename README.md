@@ -59,3 +59,9 @@ The reference app is deliberately small. The compliance checker carries the cros
 ## Repository status
 
 The seven planned milestones are solution initialization, the reference app, checker models and CLI, secrets and authentication scanners, LLM safety and operations scanners, cross-language tests and adversarial fixtures, and CI, Docker, and final documentation. See the supplied requirements specifications for the detailed acceptance criteria and planned slices.
+
+## Compliance judge configuration
+
+The optional compliance judge is planned for Slice 5. Configure `ComplianceLlm:Model` and `ComplianceLlm:ApiKey` in the ignored `src/ComplianceGate/appsettings.Local.json`. The adjacent example file shows the configuration shape. The checker uses its dedicated `COMPLIANCE_LLM_API_KEY` environment variable when provided. Its normal deterministic scan requires no API key.
+
+A live integration test for the judge will be added with Slice 5. It will be opt-in and use the checker’s own configuration.
