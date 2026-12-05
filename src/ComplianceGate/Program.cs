@@ -16,7 +16,7 @@ for (var index = 2; index < args.Length; index++)
 try
 {
     var files = TargetFiles.Read(args[1]);
-    IComplianceCheck[] checks = [];
+    IComplianceCheck[] checks = [new SecretsCheck(), new AuthCheck()];
     var report = new ScanReport(checks.SelectMany(check => check.Check(files)), strict);
     ConsoleReporter.Write(report, format, Console.Out);
     return report.ExitCode;

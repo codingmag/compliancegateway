@@ -12,10 +12,10 @@ public static class ConsoleReporter
         {
             var options = new JsonSerializerOptions { WriteIndented = true };
             options.Converters.Add(new JsonStringEnumConverter());
-            output.WriteLine(JsonSerializer.Serialize(new { report.Strict, report.ExitCode, report.Findings, Notice = "No scanner rules are installed yet." }, options));
+            output.WriteLine(JsonSerializer.Serialize(new { report.Strict, report.ExitCode, report.Findings, Notice = "Secrets and authentication checks only; additional checks are planned." }, options));
             return;
         }
-        output.WriteLine("No scanner rules are installed yet.");
+        output.WriteLine("Secrets and authentication checks only; additional checks are planned.");
         foreach (var group in report.Findings.GroupBy(f => f.Routing).OrderBy(g => g.Key))
         {
             output.WriteLine(group.Key + ":");
