@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using ComplianceGate.Checks;
 using ComplianceGate.Models;
 using ComplianceGate.Reporting;
@@ -35,13 +37,22 @@ try
                 Console.Error.WriteLine("LLM judge skipped: configure ComplianceLlm:ApiKey in appsettings.Local.json or COMPLIANCE_LLM_API_KEY to enable semantic review.");
             else
             {
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-                findings.AddRange(await LlmJudgeCheck.CheckAsync(files, new JudgeSettings(key, Get("BaseUrl") ?? "https://api.openai.com/v1", Get("Model") ?? "gpt-4.1-mini"), http));
+                var modelOverride = Environment.GetEnvironmentVariable("COMPLIANCE_LLM_MODEL");
+                var model = string.IsNullOrWhiteSpace(modelOverride) ? Get("Model") ?? "gpt-4.1-mini" : modelOverride;
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(model.StartsWith("gpt-6", StringComparison.OrdinalIgnoreCase) ? 60 : 15) };
+                var stopwatch = Stopwatch.StartNew();
+                var result = await LlmJudgeCheck.CheckAsync(files, new JudgeSettings(key, Get("BaseUrl") ?? "https://api.openai.com/v1", model), http);
+                findings.AddRange(result.Findings);
+                Console.Error.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"LLM judge completed (elapsed_ms={stopwatch.ElapsedMilliseconds}, input_tokens={result.InputTokens?.ToString(CultureInfo.InvariantCulture) ?? "unknown"}, completion_tokens={result.CompletionTokens?.ToString(CultureInfo.InvariantCulture) ?? "unknown"})."));
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or HttpRequestException or System.Text.Json.JsonException or TaskCanceledException or InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException or TimeoutException)
         {
-            Console.Error.WriteLine("LLM judge unavailable: provider or configuration error; deterministic findings follow.");
+            var reason = exception is System.Text.Json.JsonException json && json.Message is "Invalid judge response JSON or schema." or "Invalid judge response." or "Invalid judge finding." or "Judge response exceeds size limit." or "Judge response truncated." ? json.Message : exception.GetType().Name;
+            if (exception is HttpRequestException { StatusCode: not null } httpError)
+                reason = "HTTP " + (int)httpError.StatusCode.Value;
+            Console.Error.WriteLine("LLM judge unavailable: " + reason + "; deterministic findings follow.");
         }
     }
     var report = new ScanReport(findings, strict);

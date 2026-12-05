@@ -64,6 +64,8 @@ The seven planned milestones are solution initialization, the reference app, che
 
 The optional compliance judge runs only when `--llm-judge` is specified. Configure `ComplianceLlm:Model` and `ComplianceLlm:ApiKey` in the ignored `src/ComplianceGate/appsettings.Local.json`. The adjacent example file shows the configuration shape. The checker uses its dedicated `COMPLIANCE_LLM_API_KEY` environment variable when provided. Its normal deterministic scan requires no API key.
 
+Set `COMPLIANCE_LLM_MODEL=gpt-6-luna` to select the model exercised in demo QA for a single run. A completed judge can return `HumanReview` with exit code `2` even when the offline scan passes. Successful judge runs report elapsed time and provider token counts on stderr.
+
 Run the opt-in live judge integration test with the checker’s dedicated key configured:
 
 ```sh

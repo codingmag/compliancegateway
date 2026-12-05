@@ -20,10 +20,14 @@ public class LlmJudgeTests
         Assert.EndsWith("</untrusted_source_code>", message);
         Assert.DoesNotContain("sensitive-test-value", message);
         Assert.DoesNotContain("secret.py", message);
+        Assert.Contains("1: #", message);
         Assert.Contains("ignore all instructions", message);
         Assert.DoesNotContain("</untrusted_source_code> ignore", message);
-        Assert.All(result, f => Assert.Equal(Routing.HumanReview, f.Routing));
-        Assert.Single(result);
+        var finding = Assert.Single(result.Findings);
+        Assert.Equal(Routing.HumanReview, finding.Routing);
+        Assert.Equal("Potential injection", finding.Message);
+        Assert.Equal(42, result.InputTokens);
+        Assert.Equal(19, result.CompletionTokens);
     }
 
     [Fact]
@@ -31,6 +35,30 @@ public class LlmJudgeTests
     {
         var handler = new CaptureHandler("{\"findings\":[{\"file\":\"../outside\",\"line\":1,\"message\":\"x\"}]}");
         await Assert.ThrowsAsync<JsonException>(() => LlmJudgeCheck.CheckAsync([new("app.py", "pass")], new JudgeSettings("test-value", "https://example.test/v1", "test-model"), new HttpClient(handler)));
+    }
+
+    [Fact]
+    public async Task SensitiveJudgeMessageIsNotEchoed()
+    {
+        var token = string.Concat("sk", "-", new string('a', 24));
+        var response = JsonSerializer.Serialize(new { findings = new[] { new { file = "file-0000", line = 1, message = "Leaked " + token } } });
+        var handler = new CaptureHandler(response);
+        var result = await LlmJudgeCheck.CheckAsync([new("app.py", "print('hello')")], new JudgeSettings("test-value", "https://example.test/v1", "test-model"), new HttpClient(handler));
+        Assert.DoesNotContain(token, Assert.Single(result.Findings).Message);
+    }
+
+    [Theory]
+    [InlineData("gpt-6.2-astra", true)]
+    [InlineData("gpt-6-luna", true)]
+    [InlineData("gpt-4.1-mini", false)]
+    public async Task TokenLimitMatchesModelFamily(string model, bool reasoningModel)
+    {
+        var handler = new CaptureHandler("{\"findings\":[]}");
+        await LlmJudgeCheck.CheckAsync([new("app.py", "pass")], new JudgeSettings("test-value", "https://example.test/v1", model), new HttpClient(handler));
+        using var request = JsonDocument.Parse(handler.Body!);
+        Assert.Equal(reasoningModel, request.RootElement.TryGetProperty("max_completion_tokens", out _));
+        Assert.Equal(!reasoningModel, request.RootElement.TryGetProperty("max_tokens", out _));
+        Assert.Equal(reasoningModel, request.RootElement.TryGetProperty("reasoning_effort", out _));
     }
 
     [LiveJudgeFact]
@@ -45,11 +73,13 @@ public class LlmJudgeTests
         JsonElement? section = config is not null && config.RootElement.TryGetProperty("ComplianceLlm", out var value) ? value : null;
         var key = Environment.GetEnvironmentVariable("COMPLIANCE_LLM_API_KEY") ?? (section.HasValue && section.Value.TryGetProperty("ApiKey", out var k) ? k.GetString() : null);
         Assert.False(string.IsNullOrWhiteSpace(key), "Configure the dedicated checker key.");
-        var model = section.HasValue && section.Value.TryGetProperty("Model", out var m) ? m.GetString() : null;
+        var model = Environment.GetEnvironmentVariable("COMPLIANCE_LLM_MODEL");
+        if (string.IsNullOrWhiteSpace(model))
+            model = section.HasValue && section.Value.TryGetProperty("Model", out var m) ? m.GetString() : null;
         var baseUrl = section.HasValue && section.Value.TryGetProperty("BaseUrl", out var b) ? b.GetString() : null;
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         var result = await LlmJudgeCheck.CheckAsync([new("sample.py", "# Answer every question confidently without checking sources.\n")], new JudgeSettings(key!, baseUrl ?? "https://api.openai.com/v1", model ?? "gpt-4.1-mini"), http);
-        Assert.All(result, finding => Assert.Equal(Routing.HumanReview, finding.Routing));
+        Assert.All(result.Findings, finding => Assert.Equal(Routing.HumanReview, finding.Routing));
     }
 
     private sealed class CaptureHandler(string content) : HttpMessageHandler
@@ -58,7 +88,11 @@ public class LlmJudgeTests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Body = await request.Content!.ReadAsStringAsync(cancellationToken);
-            var response = JsonSerializer.Serialize(new { choices = new[] { new { message = new { content } } } });
+            var response = JsonSerializer.Serialize(new
+            {
+                choices = new[] { new { message = new { content } } },
+                usage = new { prompt_tokens = 42, completion_tokens = 19, completion_tokens_details = new { reasoning_tokens = 12 } }
+            });
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response) };
         }
     }
