@@ -1,0 +1,43 @@
+# Local planning, assistant workflow, and editor state
+.agents/
+.codex/
+/specs/
+.DS_Store
+.idea/
+.vscode/
+*.user
+*.suo
+
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+secrets.json
+secrets.*.json
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Build and test output
+[Bb]in/
+[Oo]bj/
+[Tt]est[Rr]esults/
+coverage/
+coverage.*
+*.coverage
+*.coveragexml
+
+# Runtime logs and generated data
+logs/
+*.log
+*.jsonl
+
+# IDE and operating system artifacts
+.vs/
+*.swp
+*.swn
+*~
+Thumbs.db
