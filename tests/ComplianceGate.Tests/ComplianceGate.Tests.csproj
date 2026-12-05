@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/ReferenceApp/ReferenceApp.csproj" />
+    <ProjectReference Include="../../src/ComplianceGate/ComplianceGate.csproj" />
   </ItemGroup>
 
   <ItemGroup>
