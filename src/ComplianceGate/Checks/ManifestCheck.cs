@@ -2,6 +2,7 @@ using ComplianceGate.Models;
 
 namespace ComplianceGate.Checks;
 
+/// <summary>Checks the compliance manifest for required information and risk indicators needing review.</summary>
 public sealed class ManifestCheck : IComplianceCheck
 {
     public IEnumerable<Finding> Check(IReadOnlyList<TargetFile> files)

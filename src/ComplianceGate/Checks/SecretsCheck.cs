@@ -4,6 +4,7 @@ using ComplianceGate.Models;
 
 namespace ComplianceGate.Checks;
 
+/// <summary>Checks for exposed credentials, unsafe local secret files, and secret logging.</summary>
 public sealed class SecretsCheck : IComplianceCheck
 {
     private static readonly Regex Assignment = new(@"(?i)(?:api[_-]?key|secret|password|connectionstring|access[_-]?token)[\w-]*[""']?\s*[:=]\s*[""'](?<value>[^""']+)[""']", RegexOptions.Compiled, TimeSpan.FromSeconds(1));

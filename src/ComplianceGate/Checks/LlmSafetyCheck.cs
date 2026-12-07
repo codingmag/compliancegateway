@@ -3,6 +3,7 @@ using ComplianceGate.Models;
 
 namespace ComplianceGate.Checks;
 
+/// <summary>Checks for unsafe execution, prompt construction, LLM configuration, and sensitive data or tool use.</summary>
 public sealed class LlmSafetyCheck : IComplianceCheck
 {
     public IEnumerable<Finding> Check(IReadOnlyList<TargetFile> files)

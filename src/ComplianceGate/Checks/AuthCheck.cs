@@ -3,6 +3,7 @@ using ComplianceGate.Models;
 
 namespace ComplianceGate.Checks;
 
+/// <summary>Checks routes and configuration for missing or weak authentication and unsafe CORS settings.</summary>
 public sealed class AuthCheck : IComplianceCheck
 {
     private static readonly Regex Route = new(@"(?i)(?:Map(?:Post|Put|Delete|Get)\s*\(\s*|@\w+\.(?:post|put|delete|get|route)\s*\(\s*|\bapp\.(?:post|put|delete|get)\s*\(\s*)[""'](?<path>[^""']+)[""']|\[Http(?:Post|Put|Delete|Get)(?:\(|\])", RegexOptions.Compiled, TimeSpan.FromSeconds(1));

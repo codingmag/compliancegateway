@@ -11,6 +11,7 @@ public sealed record JudgeFinding(string File, int Line, string Message);
 public sealed record JudgeResponse(JudgeFinding[] Findings);
 public sealed record JudgeResult(IReadOnlyList<Finding> Findings, int? InputTokens, int? CompletionTokens);
 
+/// <summary>Uses an optional LLM to review bounded, redacted source snippets for potential compliance risks.</summary>
 public static class LlmJudgeCheck
 {
     public static async Task<JudgeResult> CheckAsync(IReadOnlyList<TargetFile> files, JudgeSettings settings, HttpClient http, CancellationToken cancellationToken = default)

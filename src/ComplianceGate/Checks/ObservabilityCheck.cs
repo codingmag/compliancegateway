@@ -3,6 +3,7 @@ using ComplianceGate.Models;
 
 namespace ComplianceGate.Checks;
 
+/// <summary>Checks for swallowed exceptions and gaps in health endpoints, structured logs, and LLM telemetry.</summary>
 public sealed class ObservabilityCheck : IComplianceCheck
 {
     public IEnumerable<Finding> Check(IReadOnlyList<TargetFile> files)
